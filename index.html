@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Honey Badger vs Fox - Mobile Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+        :root {
+            --bg-dark: #0f0501;
+            --neon-amber: #fbbf24;
+            --p1-blue: #3b82f6;
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background-color: var(--bg-dark);
+            font-family: 'Orbitron', sans-serif;
+            touch-action: none;
+        }
+
+        canvas { display: block; position: absolute; top: 0; left: 0; z-index: 10; width: 100%; height: 100%; }
+
+        /* UI OVERLAY */
+        #ui-layer {
+            position: absolute; inset: 0; z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: radial-gradient(circle at center, rgba(20, 10, 5, 0.98), rgba(0, 0, 0, 1));
+            transition: opacity 0.4s ease;
+        }
+
+        .screen { width: 100%; max-width: 500px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+        .hidden { display: none !important; }
+
+        /* HEADER */
+        .title-main {
+            font-size: 2.8rem;
+            font-weight: 900;
+            line-height: 0.9;
+            margin: 0;
+            text-transform: uppercase;
+            font-style: italic;
+            background: linear-gradient(180deg, #ffffff 0%, #fbbf24 50%, #d97706 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.3));
+        }
+
+        .by-text {
+            display: block;
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: var(--neon-amber);
+            text-transform: uppercase;
+            letter-spacing: 0.4em;
+            margin-top: 8px;
+        }
+
+        /* INTRO IMAGE - Mobile Optimized Size */
+        .intro-image-container {
+            width: 80%;
+            max-width: 240px;
+            aspect-ratio: 16/10;
+            margin: 15px 0;
+            border-radius: 15px;
+            overflow: hidden;
+            border: 2px solid rgba(251, 191, 36, 0.3);
+            box-shadow: 0 0 25px rgba(251, 191, 36, 0.2);
+            animation: float-img 5s ease-in-out infinite;
+        }
+        .intro-image-container img { width: 100%; height: 100%; object-fit: cover; }
+
+        @keyframes float-img {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        /* MENU BUTTONS */
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            padding: 10px 18px;
+            border-radius: 14px;
+            width: 280px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            transition: transform 0.1s;
+        }
+        .menu-btn:active { transform: scale(0.95); background: rgba(251, 191, 36, 0.2); }
+        .btn-icon { width: 44px; height: 44px; object-fit: contain; }
+        .btn-label { font-weight: 700; color: white; font-size: 0.85rem; text-transform: uppercase; }
+
+        /* HUD */
+        #hud { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
+        #progress-container {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            width: 70%; height: 6px; background: rgba(0,0,0,0.8);
+            border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2);
+        }
+        .bar { position: absolute; height: 100%; }
+
+        /* MOBILE CONTROLS - Larger tap targets */
+        .controls {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 35%;
+            z-index: 80; display: flex; padding: 10px; gap: 10px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            pointer-events: none;
+        }
+        .side { flex: 1; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+        .btn {
+            flex: 1; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+            font-weight: 900; color: white; font-size: 1.2rem;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+        }
+        .btn-run { background: linear-gradient(#3b82f6, #1d4ed8); }
+        .btn-stop { background: linear-gradient(#ef4444, #b91c1c); }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.4); }
+        .ai-lock { opacity: 0.15; filter: grayscale(1); pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <!-- Main Menu -->
+        <div id="menu-screen" class="screen">
+            <div class="header-box">
+                <h1 class="title-main">HONEY BADGER<br>VS FOX</h1>
+                <span class="by-text">by IT'z Nokibhexa</span>
+            </div>
+            
+            <div class="intro-image-container">
+                <img src="https://i.ibb.co.com/yFsZ14MB/image.png" alt="Intro">
+            </div>
+            
+            <div class="flex flex-col">
+                <button onclick="initMatch('friend')" class="menu-btn">
+                    <span class="btn-label">Versus Friend</span>
+                    <img src="https://i.ibb.co.com/Kz6zczPp/image.png" class="btn-icon">
+                </button>
+                <button onclick="initMatch('ai')" class="menu-btn">
+                    <span class="btn-label">Play with AI</span>
+                    <img src="https://i.ibb.co.com/21TWKTML/image.png" class="btn-icon">
+                </button>
+            </div>
+        </div>
+
+        <!-- Start/Match View -->
+        <div id="prep-screen" class="screen hidden">
+            <h2 id="match-title" class="text-amber-500 font-bold mb-8 uppercase tracking-widest text-[10px]"></h2>
+            <div class="flex items-center gap-6 mb-10">
+                <div class="text-center">
+                    <img src="https://i.ibb.co.com/whdpjn71/image.png" class="w-16 h-16 object-contain mb-2">
+                    <p class="text-[8px] text-blue-400 font-bold uppercase">Badger</p>
+                </div>
+                <div class="text-xl font-black italic opacity-30 text-white">VS</div>
+                <div class="text-center">
+                    <img src="https://i.ibb.co.com/nqyz5hvp/image.png" class="w-16 h-16 object-contain mb-2">
+                    <p id="opp-name" class="text-[8px] text-red-400 font-bold uppercase">Fox</p>
+                </div>
+            </div>
+            <button onclick="startRace()" class="bg-amber-500 text-black px-12 py-4 rounded-full text-lg font-black active:scale-90 transition-all">
+                ENTER TRACK
+            </button>
+        </div>
+
+        <!-- Victory Screen -->
+        <div id="win-screen" class="screen hidden">
+            <h2 id="win-msg" class="text-3xl font-black italic uppercase mb-1 text-white"></h2>
+            <p class="text-amber-500 font-bold tracking-widest mb-8 text-[10px]">LEGENDARY SPEED!</p>
+            <img id="win-sprite" src="" class="w-32 h-32 object-contain mb-10">
+            <button onclick="resetToMenu()" class="bg-white text-black px-10 py-3 rounded-full font-black text-md active:scale-90 transition-all">
+                PLAY AGAIN
+            </button>
+        </div>
+    </div>
+
+    <!-- Gameplay Overlay -->
+    <div id="hud">
+        <div id="count-text" class="hidden absolute top-[40%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-8xl font-black text-white italic">3</div>
+        <div id="progress-container" class="hidden">
+            <div id="p1-bar" class="bar bg-blue-500" style="width: 100%; top: 0; height: 50%;"></div>
+            <div id="p2-bar" class="bar bg-amber-400" style="width: 100%; bottom: 0; height: 50%;"></div>
+        </div>
+    </div>
+
+    <!-- Large Touch Controls -->
+    <div class="controls">
+        <div class="side" id="p1-controls">
+            <div class="btn btn-run" id="p1-run">RUN</div>
+            <div class="btn btn-stop" id="p1-stop">STOP</div>
+        </div>
+        <div class="side" id="p2-controls">
+            <div class="btn btn-run" id="p2-run">RUN</div>
+            <div class="btn btn-stop" id="p2-stop">STOP</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false }); // Optimize for mobile
+        
+        const res = {
+            p1: new Image(), p2: new Image(),
+            env: []
+        };
+        res.p1.src = 'https://i.ibb.co.com/whdpjn71/image.png';
+        res.p2.src = 'https://i.ibb.co.com/nqyz5hvp/image.png';
+        
+        // Background assets
+        ['https://i.postimg.cc/vcTLM1VZ/image.png','https://i.postimg.cc/LnQDZkp8/image.png'].forEach(src => {
+            const img = new Image(); img.src = src; res.env.push(img);
+        });
+
+        let state = 'MENU';
+        let mode = 'friend';
+        let trackLength = 10000;
+        let worldItems = [];
+        let particles = [];
+        let winnerObj = null;
+        let loopId = null;
+
+        const inputs = { p1Go: false, p1St: false, p2Go: false, p2St: false };
+
+        class Runner {
+            constructor(id, y, img, name, isAI = false) {
+                this.id = id; this.y = y; this.img = img; this.name = name;
+                this.isAI = isAI; this.x = 0; this.v = 0; this.done = false;
+                this.aiSpeed = 15 + Math.random() * 8;
+                this.bob = 0; this.timer = Math.random() * 10;
+            }
+            update() {
+                if (state !== 'RACING' || this.done) {
+                    this.v *= 0.95;
+                } else {
+                    if (this.isAI) {
+                        if (this.v < this.aiSpeed) this.v += 0.17;
+                    } else {
+                        const go = this.id === 1 ? inputs.p1Go : inputs.p2Go;
+                        const st = this.id === 1 ? inputs.p1St : inputs.p2St;
+                        
+                        if (go && st) { triggerFault(); return; }
+                        if (go) {
+                            this.v += 0.2;
+                            if (Math.random() > 0.6) particles.push(new Dust(this.x, this.y + 35));
+                        }
+                        if (st) this.v -= 0.5;
+                    }
+                    this.v *= 0.982;
+                    this.x += this.v;
+                }
+
+                if (this.x < 0) this.x = 0;
+                if (!this.done && this.x >= trackLength) {
+                    this.x = trackLength; this.done = true;
+                    finish(this);
+                }
+
+                if (this.v > 0.2) {
+                    this.timer += this.v * 0.06;
+                    this.bob = Math.abs(Math.sin(this.timer)) * (this.v * 0.6);
+                }
+                
+                // HUD update
+                const p = (1 - (this.x / trackLength)) * 100;
+                document.getElementById(`p${this.id}-bar`).style.width = Math.max(0, p) + '%';
+            }
+            draw(camX) {
+                const screenX = (canvas.width * 0.7) - (this.x - camX);
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.beginPath(); ctx.ellipse(screenX, this.y + 40, 30, 8, 0, 0, Math.PI*2); ctx.fill();
+                // Sprite
+                ctx.drawImage(this.img, screenX - 45, this.y - 45 - this.bob, 90, 90);
+            }
+        }
+
+        let p1, p2;
+
+        function initMatch(m) {
+            mode = m; state = 'PREP';
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('prep-screen').classList.remove('hidden');
+            document.getElementById('match-title').innerText = m === 'friend' ? '2 PLAYER VERSUS' : 'VS CPU CHALLENGE';
+            document.getElementById('opp-name').innerText = m === 'friend' ? 'FOX' : 'ROBO-FOX';
+            document.getElementById('p2-controls').className = m === 'ai' ? 'side ai-lock' : 'side';
+        }
+
+        function startRace() {
+            state = 'COUNT';
+            document.getElementById('ui-layer').style.opacity = '0';
+            setTimeout(() => document.getElementById('ui-layer').classList.add('hidden'), 500);
+            document.getElementById('count-text').classList.remove('hidden');
+            document.getElementById('progress-container').classList.remove('hidden');
+            
+            p1 = new Runner(1, canvas.height * 0.3, res.p1, 'BADGER');
+            p2 = new Runner(2, canvas.height * 0.5, res.p2, mode === 'ai' ? 'ROBO-FOX' : 'FOX', mode === 'ai');
+            
+            generateWorld();
+            
+            let time = 3;
+            const cd = document.getElementById('count-text');
+            cd.innerText = time;
+            const timer = setInterval(() => {
+                time--;
+                if (time > 0) cd.innerText = time;
+                else if (time === 0) cd.innerText = 'GO!';
+                else {
+                    clearInterval(timer);
+                    cd.classList.add('hidden');
+                    state = 'RACING';
+                    runLoop();
+                }
+            }, 800);
+        }
+
+        function finish(p) {
+            if (!winnerObj) {
+                winnerObj = p;
+                for(let i=0; i<50; i++) particles.push(new Sparkle(p));
+            }
+            if (p1.done && p2.done) {
+                setTimeout(() => {
+                    state = 'OVER';
+                    document.getElementById('ui-layer').classList.remove('hidden');
+                    document.getElementById('ui-layer').style.opacity = '1';
+                    document.getElementById('win-screen').classList.remove('hidden');
+                    document.getElementById('win-msg').innerText = `${winnerObj.name} WINS!`;
+                    document.getElementById('win-msg').style.color = winnerObj.id === 1 ? '#60a5fa' : '#fbbf24';
+                    document.getElementById('win-sprite').src = winnerObj.img.src;
+                }, 1500);
+            }
+        }
+
+        function triggerFault() {
+            state = 'FAULT';
+            const cd = document.getElementById('count-text');
+            cd.innerText = 'NO CHEATING!';
+            cd.classList.remove('hidden');
+            setTimeout(() => startRace(), 1500);
+        }
+
+        function resetToMenu() {
+            if (loopId) cancelAnimationFrame(loopId);
+            state = 'MENU'; winnerObj = null; particles = [];
+            document.getElementById('ui-layer').style.opacity = '1';
+            document.getElementById('ui-layer').classList.remove('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+            document.getElementById('prep-screen').classList.add('hidden');
+            document.getElementById('win-screen').classList.add('hidden');
+            document.getElementById('progress-container').classList.add('hidden');
+        }
+
+        function generateWorld() {
+            worldItems = [];
+            for (let i = 0; i < 150; i++) {
+                worldItems.push({
+                    x: Math.random() * trackLength,
+                    img: res.env[Math.floor(Math.random() * res.env.length)],
+                    y: Math.random() > 0.5 ? -30 : canvas.height * 0.7 - 80,
+                    sz: 80 + Math.random() * 40
+                });
+            }
+        }
+
+        class Dust {
+            constructor(wx, wy) { this.wx = wx; this.wy = wy; this.l = 1.0; this.s = 3 + Math.random()*6; }
+            draw(cx) {
+                const sx = (canvas.width * 0.7) - (this.wx - cx); this.l -= 0.05;
+                ctx.fillStyle = `rgba(130, 90, 60, ${this.l})`;
+                ctx.beginPath(); ctx.arc(sx, this.wy + 40, this.s, 0, 7); ctx.fill();
+            }
+        }
+
+        class Sparkle {
+            constructor(p) {
+                this.x = canvas.width * 0.7; this.y = p.y;
+                this.vx = (Math.random()-0.5)*20; this.vy = (Math.random()-0.5)*20 - 5;
+                this.l = 1.0; this.c = p.id === 1 ? '#fff' : '#fbbf24';
+            }
+            draw() {
+                this.x += this.vx; this.y += this.vy; this.vy += 0.4; this.l -= 0.02;
+                ctx.globalAlpha = Math.max(0, this.l);
+                ctx.fillStyle = this.c; ctx.fillRect(this.x, this.y, 5, 5);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function runLoop() {
+            if (state === 'MENU' || state === 'OVER') return;
+
+            const cam = p1 ? p1.x : 0;
+            const focus = canvas.width * 0.7;
+            const floorY = canvas.height * 0.7;
+
+            // Background
+            ctx.fillStyle = '#2d1406'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#1a0901'; ctx.fillRect(0, 100, canvas.width, floorY - 200);
+            
+            // Borders
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(0, 95, canvas.width, 5);
+            ctx.fillRect(0, floorY - 100, canvas.width, 5);
+
+            // World Decor
+            worldItems.forEach(item => {
+                const sx = focus - (item.x - cam);
+                if (sx > -150 && sx < canvas.width + 150) {
+                    ctx.drawImage(item.img, sx - item.sz/2, item.y, item.sz, item.sz);
+                }
+            });
+
+            // BLACK & WHITE CHECKERED FINISH LINE
+            const finX = focus - (trackLength - cam);
+            if (finX > -200 && finX < canvas.width + 200) {
+                const step = 25;
+                for (let y = 100; y < floorY - 100; y += step) {
+                    for (let x = 0; x < 2; x++) {
+                        ctx.fillStyle = (Math.floor(y / step) + x) % 2 === 0 ? '#fff' : '#000';
+                        ctx.fillRect(finX - (x + 1) * step, y, step, step);
+                    }
+                }
+            }
+
+            p1.update(); p2.update();
+            
+            particles.forEach((p, i) => {
+                if (p instanceof Dust) p.draw(cam); else p.draw();
+                if (p.l <= 0) particles.splice(i, 1);
+            });
+
+            p1.draw(cam); p2.draw(cam);
+            loopId = requestAnimationFrame(runLoop);
+        }
+
+        // Optimized Touch Handling for Android 6.0.1
+        const handle = (id, key) => {
+            const el = document.getElementById(id);
+            const set = (val) => (e) => { 
+                e.preventDefault(); 
+                inputs[key] = val; 
+            };
+            el.addEventListener('touchstart', set(true), {passive: false});
+            el.addEventListener('touchend', set(false), {passive: false});
+            el.addEventListener('mousedown', set(true));
+            el.addEventListener('mouseup', set(false));
+        };
+
+        handle('p1-run', 'p1Go'); handle('p1-stop', 'p1St');
+        handle('p2-run', 'p2Go'); handle('p2-stop', 'p2St');
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (state !== 'MENU') generateWorld();
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+    </script>
+</body>
+</html>
